@@ -58,7 +58,11 @@ describe('metrics', () => {
       aggregate(FIRST_TRADE, OTHER_INSTRUMENT, SECOND_TRADE),
     );
     expect(toMetrics(totals[0])).toEqual(EXAMPLE_RESULT);
-    expect(toMetrics(totals[1])).toMatchObject({ lastPriceCents: 5000, volume: 7, vwapCents: 5000 });
+    expect(toMetrics(totals[1])).toMatchObject({
+      lastPriceCents: 5000,
+      volume: 7,
+      vwapCents: 5000,
+    });
     expect(totals[2]).toEqual(createTotals(1)[0]);
   });
 });

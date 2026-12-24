@@ -1,0 +1,44 @@
+<div class="toolbar">
+  <h1>Live market</h1>
+  <span class="status" role="status" [attr.data-status]="market.status()">{{ statusLabel() }}</span>
+  <span class="trades">{{ market.tradeCount() | number }} trades this run</span>
+  <button type="button" [disabled]="!canToggle()" (click)="toggle()">
+    {{ market.status() === 'paused' ? 'Resume' : 'Pause' }}
+  </button>
+</div>
+
+@if (market.errorMessage(); as message) {
+  <p role="alert">{{ message }}. Apply the settings again to restart, or reload the page.</p>
+}
+
+<div class="table-scroll">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Instrument</th>
+        <th scope="col">Last price</th>
+        <th scope="col">Spread</th>
+        <th scope="col">Volume</th>
+        <th scope="col"><abbr title="Volume-weighted average price">VWAP</abbr></th>
+        <th scope="col">Imbalance</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of market.rows(); track row.symbol) {
+        <tr>
+          <th scope="row">{{ row.symbol }}</th>
+          <td>{{ row.lastPriceCents === null ? '—' : (row.lastPriceCents / 100 | currency) }}</td>
+          <td>{{ row.spreadCents === null ? '—' : (row.spreadCents / 100 | currency) }}</td>
+          <td>{{ row.volume | number }}</td>
+          <td>{{ row.vwapCents === null ? '—' : (row.vwapCents / 100 | currency) }}</td>
+          <td
+            [class.positive]="row.imbalance !== null && row.imbalance > 0"
+            [class.negative]="row.imbalance !== null && row.imbalance < 0"
+          >
+            {{ row.imbalance === null ? '—' : (row.imbalance | number: '1.2-2') }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

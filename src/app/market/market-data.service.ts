@@ -16,8 +16,7 @@ export const REFRESH_INTERVAL_MS = 100;
 /** Lets tests replace the real worker. */
 export const WORKER_FACTORY = new InjectionToken<() => Worker>('WORKER_FACTORY', {
   providedIn: 'root',
-  factory: () => () =>
-    new Worker(new URL('./market.worker', import.meta.url), { type: 'module' }),
+  factory: () => () => new Worker(new URL('./market.worker', import.meta.url), { type: 'module' }),
 });
 
 /**

@@ -1,23 +1,92 @@
 import { TestBed } from '@angular/core/testing';
-import { App } from './app';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from './app.routes';
+import { REFRESH_INTERVAL_MS, WORKER_FACTORY } from './market/market-data.service';
+import { FakeWorker, SAMPLE_AGGREGATE } from './market/testing';
 
-describe('App', () => {
+describe('pages', () => {
+  let workers: FakeWorker[];
+  let harness: RouterTestingHarness;
+
+  const page = () => harness.routeNativeElement!;
+  const cells = () =>
+    [...page().querySelectorAll('tbody tr:first-child td')].map((cell) => cell.textContent?.trim());
+
+  async function sendBatch(): Promise<void> {
+    workers[0].respond({ type: 'batch', runId: 1, aggregates: [SAMPLE_AGGREGATE] });
+    await new Promise((resolve) => setTimeout(resolve, REFRESH_INTERVAL_MS + 20));
+    harness.detectChanges();
+  }
+
+  function type(id: string, value: string): void {
+    const input = page().querySelector<HTMLInputElement>(`#${id}`)!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+  }
+
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [App],
-    }).compileComponents();
+    workers = [];
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: WORKER_FACTORY,
+          useValue: () => {
+            workers.push(new FakeWorker());
+            return workers.at(-1);
+          },
+        },
+      ],
+    });
+    harness = await RouterTestingHarness.create('/');
+    workers[0].respond({ type: 'ready' });
+    workers[0].respond({ type: 'status', runId: 1, status: 'running' });
+    harness.detectChanges();
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
+  it('shows dashes and zero volume before data, then formatted values', async () => {
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(5);
+    expect(cells()).toEqual(['—', '—', '0', '—', '—']);
+    await sendBatch();
+    expect(cells()).toEqual(['$100.00', '$0.04', '10', '$100.00', '0.20']);
   });
 
-  it('should render title', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, app');
+  it('keeps the same worker, run and paused state when navigating', async () => {
+    await sendBatch();
+    page().querySelector('button')!.click();
+    workers[0].respond({ type: 'status', runId: 1, status: 'paused' });
+
+    await harness.navigateByUrl('/settings');
+    await harness.navigateByUrl('/');
+    expect(workers).toHaveLength(1);
+    expect(workers[0].requests.filter((request) => request.type === 'apply')).toHaveLength(1);
+    expect(page().querySelector('button')!.textContent).toContain('Resume');
+    expect(cells()[2]).toBe('10');
+  });
+
+  it('sends settings to the producer only on Apply', async () => {
+    await harness.navigateByUrl('/settings');
+    const before = workers[0].requests.length;
+    type('instrumentCount', '7');
+    expect(workers[0].requests).toHaveLength(before);
+
+    page().querySelector('button')!.click();
+    expect(workers[0].requests.at(-1)).toMatchObject({
+      type: 'apply',
+      runId: 2,
+      settings: { instrumentCount: 7, updatesPerBatch: 100, batchIntervalMs: 500 },
+    });
+  });
+
+  it('does not apply an invalid form', async () => {
+    await harness.navigateByUrl('/settings');
+    const before = workers[0].requests.length;
+    type('batchIntervalMs', '49');
+    expect(page().querySelector('button')!.disabled).toBe(true);
+    expect(page().textContent).toContain('Enter a whole number from 50 to 2,000');
+    page().querySelector('form')!.dispatchEvent(new Event('submit'));
+    expect(workers[0].requests).toHaveLength(before);
   });
 });
