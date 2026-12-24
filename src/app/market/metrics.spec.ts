@@ -1,0 +1,64 @@
+import { InstrumentAggregate, aggregateBatch } from './aggregate';
+import { addBatch, createTotals, toMetrics } from './metrics';
+
+// instrument, price, quantity, bid, ask, bidQuantity, askQuantity
+const FIRST_TRADE = [0, 10000, 10, 10000, 10004, 500, 500];
+const SECOND_TRADE = [0, 10200, 30, 10196, 10200, 600, 400];
+const OTHER_INSTRUMENT = [1, 5000, 7, 5000, 5001, 0, 300];
+
+function aggregate(...updates: number[][]): InstrumentAggregate[] {
+  return aggregateBatch(Int32Array.from(updates.flat()));
+}
+
+const EXAMPLE_RESULT = {
+  lastPriceCents: 10200,
+  spreadCents: 4,
+  volume: 40,
+  vwapCents: 10150,
+  imbalance: 0.2,
+};
+
+describe('metrics', () => {
+  it('matches the worked example when both trades are in one batch', () => {
+    const [totals] = addBatch(createTotals(1), aggregate(FIRST_TRADE, SECOND_TRADE));
+    expect(toMetrics(totals)).toEqual(EXAMPLE_RESULT);
+    expect(totals.tradeCount).toBe(2);
+  });
+
+  it('matches the worked example when the trades are in separate batches', () => {
+    let totals = addBatch(createTotals(1), aggregate(FIRST_TRADE));
+    totals = addBatch(totals, aggregate(SECOND_TRADE));
+    expect(toMetrics(totals[0])).toEqual(EXAMPLE_RESULT);
+  });
+
+  it('shows unavailable values and zero volume before any data', () => {
+    expect(toMetrics(createTotals(1)[0])).toEqual({
+      lastPriceCents: null,
+      spreadCents: null,
+      volume: 0,
+      vwapCents: null,
+      imbalance: null,
+    });
+  });
+
+  it('shows imbalance as unavailable when the order book is empty', () => {
+    const [totals] = addBatch(createTotals(1), aggregate([0, 10000, 10, 10000, 10004, 0, 0]));
+    expect(toMetrics(totals).imbalance).toBeNull();
+    expect(toMetrics(totals).vwapCents).toBe(10000);
+  });
+
+  it('reaches -1 when there are only sellers', () => {
+    const totals = addBatch(createTotals(2), aggregate(OTHER_INSTRUMENT));
+    expect(toMetrics(totals[1]).imbalance).toBe(-1);
+  });
+
+  it('keeps instruments apart when they are mixed in one batch', () => {
+    const totals = addBatch(
+      createTotals(3),
+      aggregate(FIRST_TRADE, OTHER_INSTRUMENT, SECOND_TRADE),
+    );
+    expect(toMetrics(totals[0])).toEqual(EXAMPLE_RESULT);
+    expect(toMetrics(totals[1])).toMatchObject({ lastPriceCents: 5000, volume: 7, vwapCents: 5000 });
+    expect(totals[2]).toEqual(createTotals(1)[0]);
+  });
+});
