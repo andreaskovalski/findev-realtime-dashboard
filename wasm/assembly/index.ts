@@ -12,8 +12,10 @@ const MAX_PRICE_CENTS: i32 = 1_000_000; // $10,000
 const MAX_HALF_SPREAD_CENTS: i32 = 5;
 const MAX_TRADE_QUANTITY: i32 = 100;
 const MAX_BOOK_QUANTITY: i32 = 1000;
+const PULL_DIVISOR: i32 = 250; // closes 1/250 of the gap; integer division ignores gaps under $2.50
 
 // Allocated once and reused, so generating a batch never allocates memory.
+const openingPrices = new StaticArray<i32>(MAX_INSTRUMENTS);
 const midPrices = new StaticArray<i32>(MAX_INSTRUMENTS);
 const batch = new StaticArray<i32>(MAX_UPDATES * STRIDE);
 
@@ -26,7 +28,8 @@ export function init(seed: u32, instruments: i32): void {
   instrumentCount = instruments;
   randomState = seed == 0 ? 1 : seed; // xorshift stays at 0 forever if it starts at 0
   for (let i = 0; i < instruments; i++) {
-    midPrices[i] = randomInt(1_000, 50_000);
+    openingPrices[i] = randomInt(1_000, 50_000);
+    midPrices[i] = openingPrices[i];
   }
 }
 
@@ -41,7 +44,7 @@ export function generateBatch(count: i32): usize {
 
 function writeUpdate(offset: i32): void {
   const instrument = randomInt(0, instrumentCount - 1);
-  const mid = nextMidPrice(midPrices[instrument]);
+  const mid = nextMidPrice(midPrices[instrument], openingPrices[instrument]);
   midPrices[instrument] = mid;
 
   // Both offsets are at least 1 cent, so bid < ask always holds.
@@ -58,10 +61,14 @@ function writeUpdate(offset: i32): void {
   batch[offset + 6] = randomInt(0, MAX_BOOK_QUANTITY);
 }
 
-/** Random walk: moves the price by at most 0.1% (at least 1 cent), within the allowed range. */
-function nextMidPrice(current: i32): i32 {
+/**
+ * Random walk with a pull: a random step of up to 0.1% (at least 1 cent), plus a small move back
+ * towards the opening price. Without the pull, fast runs drift to a few dollars within minutes.
+ */
+function nextMidPrice(current: i32, opening: i32): i32 {
   const maxStep = max(1, current / 1000);
-  const next = current + randomInt(-maxStep, maxStep);
+  const pull = (opening - current) / PULL_DIVISOR;
+  const next = current + randomInt(-maxStep, maxStep) + pull;
   return min(MAX_PRICE_CENTS, max(MIN_PRICE_CENTS, next));
 }
 

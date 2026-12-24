@@ -86,6 +86,23 @@ describe('Wasm market generator', () => {
     expect(moved).toBeGreaterThan(1000);
   });
 
+  it.each([1, 2, 3])('keeps a price near its opening level in a long run (seed %i)', (seed) => {
+    generator.init(seed, 1);
+    const opening = generator.generateBatch(1)[1];
+    let lowest = opening;
+    let highest = opening;
+    // One million updates: about 50 seconds at the maximum rate
+    for (let i = 0; i < 1000; i++) {
+      const batch = generator.generateBatch(1000);
+      for (let offset = 0; offset < batch.length; offset += 7) {
+        lowest = Math.min(lowest, batch[offset + 1]);
+        highest = Math.max(highest, batch[offset + 1]);
+      }
+    }
+    expect(lowest).toBeGreaterThan(opening * 0.6);
+    expect(highest).toBeLessThan(opening * 1.4);
+  });
+
   it('repeats the same data for the same seed and differs for another seed', () => {
     generator.init(SEED, 5);
     const first = generator.generateBatch(100).slice();

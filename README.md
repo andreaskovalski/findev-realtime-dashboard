@@ -37,7 +37,7 @@ Wasm generator -> Producer -> aggregateBatch  --->  MarketDataService -> Dashboa
 
 ## Decisions
 
-**AssemblyScript for Wasm.** It is close to TypeScript, so a front-end team can read and change it, and the compiler is one npm package. Rust has a stronger ecosystem, but this generator needs only integer arithmetic and two fixed arrays.
+**AssemblyScript for Wasm.** It is close to TypeScript, so a front-end team can read and change it, and the compiler is one npm package. Rust has a stronger ecosystem, but this generator needs only integer arithmetic and three fixed arrays.
 
 **A flat `Int32Array` out of Wasm.** Each update is seven integers in a buffer that is allocated once. The worker reads it as a view, without copying or parsing.
 
@@ -57,7 +57,7 @@ Wasm generator -> Producer -> aggregateBatch  --->  MarketDataService -> Dashboa
 
 - Price × quantity totals are JavaScript numbers, exact up to 2^53. At a typical price of $250 that is billions of trades, or days at the maximum rate. After that, VWAP would lose precision far below one cent.
 - The batch interval is a request. Browsers do not guarantee exact timing, and there is no compensation for drift.
-- The price model is a bounded random walk (at most 0.1% per update, between $1 and $10,000), not a realistic market.
+- The price model is a random walk (up to 0.1% per update) with a small pull back to the opening price, not a realistic market.
 - Opening `/settings` directly on GitHub Pages works through its 404 page, so the first response has status 404.
 
 ## Deployment
