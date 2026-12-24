@@ -86,7 +86,7 @@ describe('Wasm market generator', () => {
         const middle = (bid + ask) / 2;
         const before = previous.get(instrument);
         if (before !== undefined) {
-          // 0.1% price step, plus up to 2 cents of spread noise on each side
+          // 0.1% random step; the 5 cents cover the spread noise and the pull to the opening price
           expect(Math.abs(middle - before)).toBeLessThanOrEqual(before * 0.001 + 5);
           if (middle !== before) moved++;
         }
