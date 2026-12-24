@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createGenerator, Generator } from '../../src/app/market/generator';
+import { createGenerator, Generator, UpdateLayout } from '../../src/app/market/generator';
 
 const wasmBytes = readFileSync(new URL('../../public/market.wasm', import.meta.url));
 const SEED = 12345;
@@ -15,11 +15,18 @@ interface Update {
   askQuantity: number;
 }
 
-function toUpdates(batch: Int32Array): Update[] {
+function toUpdates(batch: Int32Array, layout: UpdateLayout): Update[] {
   const updates: Update[] = [];
-  for (let i = 0; i < batch.length; i += 7) {
-    const [instrument, price, quantity, bid, ask, bidQuantity, askQuantity] = batch.slice(i, i + 7);
-    updates.push({ instrument, price, quantity, bid, ask, bidQuantity, askQuantity });
+  for (let i = 0; i < batch.length; i += layout.STRIDE) {
+    updates.push({
+      instrument: batch[i + layout.INSTRUMENT],
+      price: batch[i + layout.PRICE],
+      quantity: batch[i + layout.QUANTITY],
+      bid: batch[i + layout.BID],
+      ask: batch[i + layout.ASK],
+      bidQuantity: batch[i + layout.BID_QUANTITY],
+      askQuantity: batch[i + layout.ASK_QUANTITY],
+    });
   }
   return updates;
 }
@@ -33,7 +40,7 @@ describe('Wasm market generator', () => {
 
   it.each([1, 7, 100, 1000])('returns exactly %i updates when asked for them', (count) => {
     generator.init(SEED, 5);
-    expect(generator.generateBatch(count)).toHaveLength(count * 7);
+    expect(generator.generateBatch(count)).toHaveLength(count * generator.layout.STRIDE);
   });
 
   it('generates only valid values over many updates', () => {
@@ -41,7 +48,7 @@ describe('Wasm market generator', () => {
     const invalid: Update[] = [];
     for (let i = 0; i < 100; i++) {
       invalid.push(
-        ...toUpdates(generator.generateBatch(1000)).filter(
+        ...toUpdates(generator.generateBatch(1000), generator.layout).filter(
           (u) =>
             !(
               u.instrument >= 0 &&
@@ -61,7 +68,7 @@ describe('Wasm market generator', () => {
 
   it('updates every instrument and trades at both bid and ask', () => {
     generator.init(SEED, 50);
-    const updates = toUpdates(generator.generateBatch(1000));
+    const updates = toUpdates(generator.generateBatch(1000), generator.layout);
     expect(new Set(updates.map((u) => u.instrument)).size).toBe(50);
     expect(updates.some((u) => u.price === u.bid)).toBe(true);
     expect(updates.some((u) => u.price === u.ask)).toBe(true);
@@ -72,7 +79,10 @@ describe('Wasm market generator', () => {
     const previous = new Map<number, number>();
     let moved = 0;
     for (let i = 0; i < 200; i++) {
-      for (const { instrument, bid, ask } of toUpdates(generator.generateBatch(20))) {
+      for (const { instrument, bid, ask } of toUpdates(
+        generator.generateBatch(20),
+        generator.layout,
+      )) {
         const middle = (bid + ask) / 2;
         const before = previous.get(instrument);
         if (before !== undefined) {
@@ -87,16 +97,17 @@ describe('Wasm market generator', () => {
   });
 
   it.each([1, 2, 3])('keeps a price near its opening level in a long run (seed %i)', (seed) => {
+    const { PRICE, STRIDE } = generator.layout;
     generator.init(seed, 1);
-    const opening = generator.generateBatch(1)[1];
+    const opening = generator.generateBatch(1)[PRICE];
     let lowest = opening;
     let highest = opening;
     // One million updates: about 50 seconds at the maximum rate
     for (let i = 0; i < 1000; i++) {
       const batch = generator.generateBatch(1000);
-      for (let offset = 0; offset < batch.length; offset += 7) {
-        lowest = Math.min(lowest, batch[offset + 1]);
-        highest = Math.max(highest, batch[offset + 1]);
+      for (let offset = 0; offset < batch.length; offset += STRIDE) {
+        lowest = Math.min(lowest, batch[offset + PRICE]);
+        highest = Math.max(highest, batch[offset + PRICE]);
       }
     }
     expect(lowest).toBeGreaterThan(opening * 0.6);
@@ -112,9 +123,19 @@ describe('Wasm market generator', () => {
     expect(generator.generateBatch(100)).not.toEqual(first);
   });
 
+  it('refuses to load a module that does not describe its layout', async () => {
+    const emptyModule = Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00);
+    await expect(createGenerator(emptyModule)).rejects.toThrow('does not export INSTRUMENT');
+  });
+
+  it('gives every field its own position within an update', () => {
+    const { STRIDE, ...positions } = generator.layout;
+    expect(Object.values(positions).sort()).toEqual([...Array(STRIDE).keys()]);
+  });
+
   it('works with seed 0', () => {
     generator.init(0, 5);
-    const prices = toUpdates(generator.generateBatch(100)).map((u) => u.price);
+    const prices = toUpdates(generator.generateBatch(100), generator.layout).map((u) => u.price);
     expect(new Set(prices).size).toBeGreaterThan(10);
   });
 

@@ -1,12 +1,17 @@
-import { Generator } from './generator';
+import { Generator, UpdateLayout } from './generator';
 import { Producer } from './producer';
 import { WorkerResponse } from './protocol';
+import { TEST_LAYOUT } from './testing';
 
 const SETTINGS = { instrumentCount: 2, updatesPerBatch: 3, batchIntervalMs: 500 };
 
 describe('Producer', () => {
   let sent: WorkerResponse[];
-  let generator: { init: ReturnType<typeof vi.fn>; generateBatch: ReturnType<typeof vi.fn> };
+  let generator: {
+    layout: UpdateLayout;
+    init: ReturnType<typeof vi.fn>;
+    generateBatch: ReturnType<typeof vi.fn>;
+  };
   let producer: Producer;
 
   const batches = () => sent.filter((message) => message.type === 'batch');
@@ -15,6 +20,7 @@ describe('Producer', () => {
     vi.useFakeTimers();
     sent = [];
     generator = {
+      layout: TEST_LAYOUT,
       init: vi.fn(),
       generateBatch: vi.fn(() => Int32Array.of(0, 10000, 10, 10000, 10004, 5, 5)),
     };

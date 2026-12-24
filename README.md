@@ -41,6 +41,8 @@ Wasm generator -> Producer -> aggregateBatch  --->  MarketDataService -> Dashboa
 
 **A flat `Int32Array` out of Wasm.** Each update is seven integers in a buffer that is allocated once. The worker reads it as a view, without copying or parsing.
 
+**The update layout is defined once, in Wasm.** The generator exports the position of each field, and TypeScript reads those exports when the module loads. Reordering fields in Wasm needs no change in TypeScript, and a missing field stops the start with an error.
+
 **Aggregation in the worker.** At the maximum settings the generator makes 20,000 updates per second. The worker sends at most 50 records per batch instead. Every trade is still counted, because volume and price × quantity are summed over the whole batch.
 
 **Screen refresh at most every 100 ms.** Batches are added to the totals as they arrive. Only the copy shown on screen is throttled.

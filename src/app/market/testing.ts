@@ -1,5 +1,18 @@
 import { InstrumentAggregate } from './aggregate';
+import { UpdateLayout } from './generator';
 import { WorkerRequest, WorkerResponse } from './protocol';
+
+/** Field order used by hand-written batches in tests. */
+export const TEST_LAYOUT: UpdateLayout = {
+  INSTRUMENT: 0,
+  PRICE: 1,
+  QUANTITY: 2,
+  BID: 3,
+  ASK: 4,
+  BID_QUANTITY: 5,
+  ASK_QUANTITY: 6,
+  STRIDE: 7,
+};
 
 /** Stands in for the real worker in tests: records requests, and lets a test send responses. */
 export class FakeWorker {

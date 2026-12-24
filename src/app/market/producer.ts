@@ -47,7 +47,8 @@ export class Producer {
 
   private produce(updatesPerBatch: number): void {
     try {
-      const aggregates = aggregateBatch(this.generator.generateBatch(updatesPerBatch));
+      const batch = this.generator.generateBatch(updatesPerBatch);
+      const aggregates = aggregateBatch(batch, this.generator.layout);
       this.send({ type: 'batch', runId: this.runId, aggregates });
     } catch (error) {
       this.stopTimer();

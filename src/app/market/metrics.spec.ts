@@ -1,5 +1,6 @@
 import { InstrumentAggregate, aggregateBatch } from './aggregate';
 import { addBatch, createTotals, toMetrics } from './metrics';
+import { TEST_LAYOUT } from './testing';
 
 // instrument, price, quantity, bid, ask, bidQuantity, askQuantity
 const FIRST_TRADE = [0, 10000, 10, 10000, 10004, 500, 500];
@@ -7,7 +8,7 @@ const SECOND_TRADE = [0, 10200, 30, 10196, 10200, 600, 400];
 const OTHER_INSTRUMENT = [1, 5000, 7, 5000, 5001, 0, 300];
 
 function aggregate(...updates: number[][]): InstrumentAggregate[] {
-  return aggregateBatch(Int32Array.from(updates.flat()));
+  return aggregateBatch(Int32Array.from(updates.flat()), TEST_LAYOUT);
 }
 
 const EXAMPLE_RESULT = {
@@ -50,6 +51,13 @@ describe('metrics', () => {
   it('reaches -1 when there are only sellers', () => {
     const totals = addBatch(createTotals(2), aggregate(OTHER_INSTRUMENT));
     expect(toMetrics(totals[1]).imbalance).toBe(-1);
+  });
+
+  it('follows the layout it is given, not a fixed field order', () => {
+    // The second trade of the example with bid and ask quantities swapped, plus an extra field
+    const layout = { ...TEST_LAYOUT, BID_QUANTITY: 6, ASK_QUANTITY: 5, STRIDE: 8 };
+    const batch = Int32Array.of(0, 10200, 30, 10196, 10200, 400, 600, -1);
+    expect(aggregateBatch(batch, layout)).toEqual(aggregate(SECOND_TRADE));
   });
 
   it('keeps instruments apart when they are mixed in one batch', () => {

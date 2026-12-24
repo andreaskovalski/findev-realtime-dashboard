@@ -1,9 +1,16 @@
 // Market update generator. AssemblyScript, compiled to public/market.wasm.
-//
-// One update is 7 consecutive i32 values, in this order:
-//   instrumentIndex, priceCents, tradeQuantity, bidCents, askCents, bidQuantity, askQuantity
 
+// Layout of one update: STRIDE consecutive i32 values, each at its own position.
+// This is the only definition. TypeScript reads these exports when the module loads.
+export const INSTRUMENT: i32 = 0;
+export const PRICE: i32 = 1; // cents
+export const QUANTITY: i32 = 2;
+export const BID: i32 = 3; // cents
+export const ASK: i32 = 4; // cents
+export const BID_QUANTITY: i32 = 5;
+export const ASK_QUANTITY: i32 = 6;
 export const STRIDE: i32 = 7;
+
 export const MAX_INSTRUMENTS: i32 = 50;
 export const MAX_UPDATES: i32 = 1000;
 
@@ -52,13 +59,13 @@ function writeUpdate(offset: i32): void {
   const ask = mid + randomInt(1, MAX_HALF_SPREAD_CENTS);
   const buyerInitiated = randomInt(0, 1) == 1;
 
-  batch[offset] = instrument;
-  batch[offset + 1] = buyerInitiated ? ask : bid;
-  batch[offset + 2] = randomInt(1, MAX_TRADE_QUANTITY);
-  batch[offset + 3] = bid;
-  batch[offset + 4] = ask;
-  batch[offset + 5] = randomInt(0, MAX_BOOK_QUANTITY);
-  batch[offset + 6] = randomInt(0, MAX_BOOK_QUANTITY);
+  batch[offset + INSTRUMENT] = instrument;
+  batch[offset + PRICE] = buyerInitiated ? ask : bid;
+  batch[offset + QUANTITY] = randomInt(1, MAX_TRADE_QUANTITY);
+  batch[offset + BID] = bid;
+  batch[offset + ASK] = ask;
+  batch[offset + BID_QUANTITY] = randomInt(0, MAX_BOOK_QUANTITY);
+  batch[offset + ASK_QUANTITY] = randomInt(0, MAX_BOOK_QUANTITY);
 }
 
 /**
