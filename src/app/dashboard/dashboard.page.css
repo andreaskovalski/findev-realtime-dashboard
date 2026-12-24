@@ -10,6 +10,18 @@
   margin-left: auto;
 }
 
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.error p {
+  margin: 0;
+}
+
 .status {
   color: var(--muted);
 }

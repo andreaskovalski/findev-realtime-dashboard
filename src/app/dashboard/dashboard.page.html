@@ -8,7 +8,10 @@
 </div>
 
 @if (market.errorMessage(); as message) {
-  <p role="alert">{{ message }}. Apply the settings again to restart, or reload the page.</p>
+  <div class="error">
+    <p role="alert">{{ message }}. Retry, or change the settings and apply them again.</p>
+    <button type="button" (click)="retry()">Retry</button>
+  </div>
 }
 
 <div class="table-scroll">

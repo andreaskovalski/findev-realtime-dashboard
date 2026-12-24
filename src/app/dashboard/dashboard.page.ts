@@ -23,6 +23,11 @@ export class DashboardPage {
     ['running', 'paused'].includes(this.market.status()),
   );
 
+  /** Starts a new run with the same settings. After an error this also replaces the worker. */
+  protected retry(): void {
+    this.market.apply(this.market.settings());
+  }
+
   protected toggle(): void {
     if (this.market.status() === 'paused') {
       this.market.resume();

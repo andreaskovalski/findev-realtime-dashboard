@@ -59,6 +59,22 @@ describe('pages', () => {
     expect(page().querySelector('[role=alert]')!.textContent).toContain('broken');
   });
 
+  it('restarts with the same settings on Retry', () => {
+    workers[0].respond({ type: 'error', runId: 1, message: 'broken' });
+    harness.detectChanges();
+    page().querySelector<HTMLButtonElement>('.error button')!.click();
+    harness.detectChanges();
+
+    expect(workers).toHaveLength(2);
+    workers[1].respond({ type: 'ready' });
+    expect(workers[1].requests.at(-1)).toMatchObject({
+      type: 'apply',
+      runId: 2,
+      settings: { instrumentCount: 5, updatesPerBatch: 100, batchIntervalMs: 500 },
+    });
+    expect(page().querySelector('[role=alert]')).toBeNull();
+  });
+
   it('keeps the same worker, run and paused state when navigating', async () => {
     await sendBatch();
     page().querySelector('button')!.click();
