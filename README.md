@@ -26,15 +26,15 @@ Wasm generator -> Producer -> aggregateBatch  --->  MarketDataService -> Dashboa
                      +------ apply / pause / resume -------+  <------- Settings page
 ```
 
-| Part | File | Responsibility |
-|---|---|---|
-| Generator | `wasm/assembly/index.ts` | Random numbers, price movement and per-instrument prices |
-| Worker | `src/app/market/request-handler.ts` | Loading Wasm and handling messages |
-| Producer | `src/app/market/producer.ts` | Timer, pause/resume, replacing a run |
-| Aggregation | `src/app/market/aggregate.ts` | Reduces a batch to one record per instrument |
-| Protocol | `src/app/market/protocol.ts` | Message types between the worker and the main thread |
-| Metrics | `src/app/market/metrics.ts` | Totals, VWAP, spread, imbalance |
-| Service | `src/app/market/market-data.service.ts` | Owns the worker and the current run |
+| Part        | File                                    | Responsibility                                           |
+| ----------- | --------------------------------------- | -------------------------------------------------------- |
+| Generator   | `wasm/assembly/index.ts`                | Random numbers, price movement and per-instrument prices |
+| Worker      | `src/app/market/request-handler.ts`     | Loading Wasm and handling messages                       |
+| Producer    | `src/app/market/producer.ts`            | Timer, pause/resume, replacing a run                     |
+| Aggregation | `src/app/market/aggregate.ts`           | Reduces a batch to one record per instrument             |
+| Protocol    | `src/app/market/protocol.ts`            | Message types between the worker and the main thread     |
+| Metrics     | `src/app/market/metrics.ts`             | Totals, VWAP, spread, imbalance                          |
+| Service     | `src/app/market/market-data.service.ts` | Owns the worker and the current run                      |
 
 ## Decisions
 
