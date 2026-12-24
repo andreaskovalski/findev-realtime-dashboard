@@ -1,0 +1,49 @@
+.intro {
+  margin: 4px 0 24px;
+  color: var(--muted);
+}
+
+form {
+  max-width: 420px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 20px;
+}
+
+label {
+  font-weight: 500;
+}
+
+input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+input.ng-invalid {
+  border-color: var(--negative);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.hint.invalid {
+  color: var(--negative);
+}
+
+.applied {
+  min-height: 1.5em;
+}
+
+.applied a {
+  color: var(--accent);
+}

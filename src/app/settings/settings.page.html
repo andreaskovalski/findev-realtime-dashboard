@@ -1,0 +1,34 @@
+<h1>Producer settings</h1>
+<p class="intro">Applying starts a new run and clears all values and totals.</p>
+
+<form [formGroup]="form" (ngSubmit)="apply()" novalidate>
+  @for (field of fields; track field.key) {
+    @let control = form.controls[field.key];
+    @let limit = limits[field.key];
+    <div class="field">
+      <label [for]="field.key">{{ field.label }}</label>
+      <input
+        type="number"
+        step="1"
+        [id]="field.key"
+        [formControlName]="field.key"
+        [attr.aria-invalid]="control.invalid"
+        [attr.aria-describedby]="field.key + '-hint'"
+      />
+      <span class="hint" [class.invalid]="control.invalid" [id]="field.key + '-hint'">
+        @if (control.invalid) {
+          Enter a whole number from {{ limit.min | number }} to {{ limit.max | number }}
+        } @else {
+          {{ field.hint }}, {{ limit.min | number }} to {{ limit.max | number }}
+        }
+      </span>
+    </div>
+  }
+
+  <button type="submit" [disabled]="form.invalid">Apply</button>
+  <p class="applied" role="status">
+    @if (applied()) {
+      New run started. <a routerLink="/">Open the dashboard</a>
+    }
+  </p>
+</form>
