@@ -17,6 +17,8 @@ const STATUS_LABELS: Record<ProducerStatus, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPage {
+  /** Smaller imbalances are shown as 0.00, so they get no colour. */
+  protected readonly smallestShown = 0.005;
   protected readonly market = inject(MarketDataService);
   protected readonly statusLabel = computed(() => STATUS_LABELS[this.market.status()]);
   protected readonly canToggle = computed(() =>

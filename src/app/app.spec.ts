@@ -13,8 +13,9 @@ describe('pages', () => {
   const cells = () =>
     [...page().querySelectorAll('tbody tr:first-child td')].map((cell) => cell.textContent?.trim());
 
-  async function sendBatch(): Promise<void> {
-    workers[0].respond({ type: 'batch', runId: 1, aggregates: [SAMPLE_AGGREGATE] });
+  async function sendBatch(changes: Partial<typeof SAMPLE_AGGREGATE> = {}): Promise<void> {
+    const aggregates = [{ ...SAMPLE_AGGREGATE, ...changes }];
+    workers[0].respond({ type: 'batch', runId: 1, aggregates });
     await new Promise((resolve) => setTimeout(resolve, REFRESH_INTERVAL_MS + 20));
     harness.detectChanges();
   }
@@ -73,6 +74,16 @@ describe('pages', () => {
       settings: { instrumentCount: 5, updatesPerBatch: 100, batchIntervalMs: 500 },
     });
     expect(page().querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('colours the imbalance only when it is not shown as 0.00', async () => {
+    const imbalanceCell = () => page().querySelector('tbody tr td:last-child')!;
+    await sendBatch({ bidQuantity: 501, askQuantity: 500 });
+    expect(imbalanceCell().textContent?.trim()).toBe('0.00');
+    expect(imbalanceCell().className).toBe('');
+
+    await sendBatch({ bidQuantity: 400, askQuantity: 600 });
+    expect(imbalanceCell().className).toBe('negative');
   });
 
   it('keeps the same worker, run and paused state when navigating', async () => {

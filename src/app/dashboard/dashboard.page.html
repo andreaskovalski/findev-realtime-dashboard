@@ -35,8 +35,8 @@
           <td>{{ row.volume | number }}</td>
           <td>{{ row.vwapCents === null ? '—' : (row.vwapCents / 100 | currency) }}</td>
           <td
-            [class.positive]="row.imbalance !== null && row.imbalance > 0"
-            [class.negative]="row.imbalance !== null && row.imbalance < 0"
+            [class.positive]="row.imbalance !== null && row.imbalance >= smallestShown"
+            [class.negative]="row.imbalance !== null && row.imbalance <= -smallestShown"
           >
             {{ row.imbalance === null ? '—' : (row.imbalance | number: '1.2-2') }}
           </td>
