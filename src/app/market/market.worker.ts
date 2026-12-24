@@ -10,7 +10,8 @@ function send(message: WorkerResponse): void {
 
 async function loadProducer(wasmUrl: string): Promise<void> {
   try {
-    const response = await fetch(wasmUrl);
+    // The file name has no hash, so ask the server whether the cached copy is still current.
+    const response = await fetch(wasmUrl, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`HTTP ${response.status} for ${wasmUrl}`);
     producer = new Producer(await createGenerator(await response.arrayBuffer()), send);
     send({ type: 'ready' });
