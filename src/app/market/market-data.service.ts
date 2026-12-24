@@ -67,8 +67,7 @@ export class MarketDataService {
   /** Starts a new run with these settings and clears everything from the previous one. */
   apply(settings: ProducerSettings): void {
     if (this._status() === 'error') {
-      // The old worker may be broken, so replace it instead of reusing it.
-      this.worker.terminate();
+      // fail() has stopped the old worker.
       this.startWorker();
     }
     this.runId++;
@@ -95,11 +94,10 @@ export class MarketDataService {
     this.worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => this.handleMessage(data);
     this.worker.onerror = (event) =>
       this.fail(`The market data worker failed: ${event.message || 'it could not be loaded'}`);
-    this.loadTimer = setTimeout(() => {
-      // Without this, a late 'ready' would start a run behind the error message.
-      this.worker.terminate();
-      this.fail('The market data generator took too long to load');
-    }, LOAD_TIMEOUT_MS);
+    this.loadTimer = setTimeout(
+      () => this.fail('The market data generator took too long to load'),
+      LOAD_TIMEOUT_MS,
+    );
     // Resolved against <base href>, so it also works when hosted in a subfolder.
     this.send({ type: 'init', wasmUrl: new URL('market.wasm', document.baseURI).href });
   }
@@ -137,7 +135,9 @@ export class MarketDataService {
     this.worker.postMessage(message);
   }
 
+  /** Every error ends here. The worker is stopped, so nothing can arrive after the error. */
   private fail(message: string): void {
+    this.worker.terminate();
     clearTimeout(this.loadTimer);
     this._status.set('error');
     this._errorMessage.set(message);

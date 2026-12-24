@@ -103,6 +103,19 @@ describe('MarketDataService', () => {
       expect(service.rows()[0].volume).toBe(20);
     });
 
+    it('stops the worker on an error in the middle of a run and keeps the last totals', () => {
+      sendBatch(1);
+      workers[0].onerror?.({ message: 'crashed' } as ErrorEvent);
+      refreshScreen();
+      expect(service.status()).toBe('error');
+      expect(workers[0].terminated).toBe(true);
+      expect(service.rows()[0].volume).toBe(10);
+
+      service.apply(NEW_SETTINGS);
+      expect(workers).toHaveLength(2);
+      expect(service.rows()[0].volume).toBe(0);
+    });
+
     it('terminates the worker when the app is destroyed', () => {
       TestBed.resetTestingModule();
       expect(workers[0].terminated).toBe(true);
