@@ -1,0 +1,132 @@
+import { TestBed } from '@angular/core/testing';
+import { MarketDataService, REFRESH_INTERVAL_MS, WORKER_FACTORY } from './market-data.service';
+import { DEFAULT_SETTINGS } from './settings';
+import { FakeWorker, SAMPLE_AGGREGATE } from './testing';
+
+const NEW_SETTINGS = { instrumentCount: 2, updatesPerBatch: 10, batchIntervalMs: 50 };
+
+describe('MarketDataService', () => {
+  let workers: FakeWorker[];
+  let service: MarketDataService;
+
+  const lastRequest = () => workers.at(-1)!.requests.at(-1);
+  const sendBatch = (runId: number) =>
+    workers.at(-1)!.respond({ type: 'batch', runId, aggregates: [SAMPLE_AGGREGATE] });
+  const refreshScreen = () => vi.advanceTimersByTime(REFRESH_INTERVAL_MS);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    workers = [];
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: WORKER_FACTORY,
+          useValue: () => {
+            workers.push(new FakeWorker());
+            return workers.at(-1);
+          },
+        },
+      ],
+    });
+    service = TestBed.inject(MarketDataService);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  describe('with a ready worker', () => {
+    beforeEach(() => {
+      workers[0].respond({ type: 'ready' });
+      workers[0].respond({ type: 'status', runId: 1, status: 'running' });
+    });
+
+    it('starts a run with the default settings', () => {
+      expect(lastRequest()).toMatchObject({ type: 'apply', runId: 1, settings: DEFAULT_SETTINGS });
+      expect(service.status()).toBe('running');
+      expect(service.rows()).toHaveLength(5);
+      expect(service.rows()[0]).toMatchObject({ symbol: 'ALFA', lastPriceCents: null, volume: 0 });
+    });
+
+    it('counts every batch even though the screen refreshes less often', () => {
+      sendBatch(1);
+      sendBatch(1);
+      sendBatch(1);
+      expect(service.rows()[0].volume).toBe(0);
+      refreshScreen();
+      expect(service.rows()[0].volume).toBe(30);
+      expect(service.tradeCount()).toBe(3);
+    });
+
+    it('clears values and starts a new run on apply', () => {
+      sendBatch(1);
+      refreshScreen();
+      service.apply(NEW_SETTINGS);
+      expect(service.settings()).toEqual(NEW_SETTINGS);
+      expect(service.rows()).toHaveLength(2);
+      expect(service.rows()[0]).toMatchObject({ lastPriceCents: null, vwapCents: null, volume: 0 });
+      expect(lastRequest()).toMatchObject({ type: 'apply', runId: 2, settings: NEW_SETTINGS });
+      expect(workers).toHaveLength(1);
+    });
+
+    it('ignores batches, statuses and errors from a previous run', () => {
+      service.apply(NEW_SETTINGS);
+      workers[0].respond({ type: 'status', runId: 2, status: 'running' });
+      sendBatch(1);
+      workers[0].respond({ type: 'status', runId: 1, status: 'paused' });
+      workers[0].respond({ type: 'error', runId: 1, message: 'old' });
+      refreshScreen();
+      expect(service.rows()[0].volume).toBe(0);
+      expect(service.status()).toBe('running');
+
+      sendBatch(2);
+      refreshScreen();
+      expect(service.rows()[0].volume).toBe(10);
+    });
+
+    it('keeps totals through pause and resume', () => {
+      sendBatch(1);
+      service.pause();
+      expect(lastRequest()).toEqual({ type: 'pause', runId: 1 });
+      workers[0].respond({ type: 'status', runId: 1, status: 'paused' });
+      refreshScreen();
+      expect(service.status()).toBe('paused');
+      expect(service.rows()[0].volume).toBe(10);
+
+      service.resume();
+      expect(lastRequest()).toEqual({ type: 'resume', runId: 1 });
+      sendBatch(1);
+      refreshScreen();
+      expect(service.rows()[0].volume).toBe(20);
+    });
+
+    it('terminates the worker when the app is destroyed', () => {
+      TestBed.resetTestingModule();
+      expect(workers[0].terminated).toBe(true);
+    });
+  });
+
+  it('waits for the worker, then starts only the latest applied run', () => {
+    service.apply(NEW_SETTINGS);
+    expect(workers[0].requests.map((request) => request.type)).toEqual(['init']);
+    workers[0].respond({ type: 'ready' });
+    expect(workers[0].requests).toHaveLength(2);
+    expect(lastRequest()).toMatchObject({ type: 'apply', runId: 2, settings: NEW_SETTINGS });
+  });
+
+  it('shows an initialization error and recovers with a new worker on apply', () => {
+    workers[0].respond({ type: 'error', runId: null, message: 'no wasm' });
+    expect(service.status()).toBe('error');
+    expect(service.errorMessage()).toBe('no wasm');
+
+    service.apply(NEW_SETTINGS);
+    expect(workers).toHaveLength(2);
+    expect(workers[0].terminated).toBe(true);
+    expect(service.status()).toBe('starting');
+    expect(service.errorMessage()).toBeNull();
+  });
+
+  it('reports a worker script that could not be loaded', () => {
+    workers[0].onerror?.({ message: '' } as ErrorEvent);
+    expect(service.status()).toBe('error');
+    expect(service.errorMessage()).toContain('could not be loaded');
+  });
+});
