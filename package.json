@@ -5,8 +5,12 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "npm run test:wasm && npm run test:app",
+    "build:wasm": "asc wasm/assembly/index.ts --outFile public/market.wasm --runtime stub --optimize --use abort=",
+    "prestart": "npm run build:wasm",
+    "prebuild": "npm run build:wasm",
+    "test:wasm": "npm run build:wasm && vitest run --config wasm/vitest.config.ts",
+    "test:app": "ng test --watch=false"
   },
   "private": true,
   "packageManager": "npm@11.11.0",
