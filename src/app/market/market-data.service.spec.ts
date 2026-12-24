@@ -122,6 +122,26 @@ describe('MarketDataService', () => {
     });
   });
 
+  it('asks the worker to load the Wasm file of the app', () => {
+    expect(workers[0].requests[0]).toEqual({
+      type: 'init',
+      wasmUrl: new URL('market.wasm', document.baseURI).href,
+    });
+  });
+
+  it('gives every run a random seed', () => {
+    let next = 700;
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+      (array as Uint32Array)[0] = next++;
+      return array;
+    });
+    workers[0].respond({ type: 'ready' });
+    expect(lastRequest()).toMatchObject({ seed: 700 });
+    service.apply(NEW_SETTINGS);
+    expect(lastRequest()).toMatchObject({ seed: 701 });
+    vi.restoreAllMocks();
+  });
+
   it('waits for the worker, then starts only the latest applied run', () => {
     service.apply(NEW_SETTINGS);
     expect(workers[0].requests.map((request) => request.type)).toEqual(['init']);

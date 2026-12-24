@@ -83,6 +83,15 @@ describe('Producer', () => {
     expect(batches()).toHaveLength(1);
   });
 
+  it('does not resume on behalf of a previous run', () => {
+    producer.apply(1, 99, SETTINGS);
+    producer.apply(2, 100, SETTINGS);
+    producer.pause(2);
+    producer.resume(1);
+    vi.advanceTimersByTime(500);
+    expect(batches()).toHaveLength(0);
+  });
+
   it('stops and reports an error when the generator fails', () => {
     generator.generateBatch.mockImplementation(() => {
       throw new Error('unreachable');

@@ -53,6 +53,12 @@ describe('pages', () => {
     expect(cells()).toEqual(['$100.00', '$0.04', '10', '$100.00', '0.20']);
   });
 
+  it('shows a producer error on the dashboard', () => {
+    workers[0].respond({ type: 'error', runId: 1, message: 'broken' });
+    harness.detectChanges();
+    expect(page().querySelector('[role=alert]')!.textContent).toContain('broken');
+  });
+
   it('keeps the same worker, run and paused state when navigating', async () => {
     await sendBatch();
     page().querySelector('button')!.click();
