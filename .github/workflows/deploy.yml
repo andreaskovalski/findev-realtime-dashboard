@@ -1,0 +1,45 @@
+name: Test, build and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only the newest push matters: cancel a deployment that is already outdated.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Project pages are served from /<repository>/, not from the domain root.
+      - run: npm run build -- --base-href "/${{ github.event.repository.name }}/"
+      # GitHub Pages has no SPA fallback. Its 404 page lets /settings open directly.
+      - run: cp dist/app/browser/index.html dist/app/browser/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/app/browser
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
