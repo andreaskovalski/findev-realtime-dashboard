@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MarketDataService } from '../market/market-data.service';
@@ -11,6 +11,7 @@ import { createSettingsForm } from './settings-form';
   imports: [ReactiveFormsModule, RouterLink, DecimalPipe],
   templateUrl: './settings.page.html',
   styleUrl: './settings.page.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsPage {
   private readonly market = inject(MarketDataService);

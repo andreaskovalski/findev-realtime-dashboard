@@ -1,5 +1,5 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MarketDataService, ProducerStatus } from '../market/market-data.service';
 
 const STATUS_LABELS: Record<ProducerStatus, string> = {
@@ -14,6 +14,7 @@ const STATUS_LABELS: Record<ProducerStatus, string> = {
   imports: [CurrencyPipe, DecimalPipe],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPage {
   protected readonly market = inject(MarketDataService);
