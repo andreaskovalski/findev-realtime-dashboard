@@ -26,9 +26,21 @@
   }
 
   <button type="submit" [disabled]="form.invalid">Apply</button>
+  @if (market.errorMessage(); as message) {
+    <p role="alert">{{ message }}</p>
+  }
+  <!-- Always in the DOM, so that screen readers announce its changes. -->
   <p class="applied" role="status">
     @if (applied()) {
-      New run started. <a routerLink="/">Open the dashboard</a>
+      @switch (market.status()) {
+        @case ('starting') {
+          Starting…
+        }
+        @case ('error') {}
+        @default {
+          New run started. <a routerLink="/">Open the dashboard</a>
+        }
+      }
     }
   </p>
 </form>

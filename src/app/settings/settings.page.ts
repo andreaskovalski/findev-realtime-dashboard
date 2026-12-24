@@ -14,7 +14,7 @@ import { createSettingsForm } from './settings-form';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsPage {
-  private readonly market = inject(MarketDataService);
+  protected readonly market = inject(MarketDataService);
 
   protected readonly form = createSettingsForm(this.market.settings());
   protected readonly fields = [

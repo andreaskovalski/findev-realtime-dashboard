@@ -80,6 +80,31 @@ describe('pages', () => {
     });
   });
 
+  it('confirms a new run only after the worker answers', async () => {
+    await harness.navigateByUrl('/settings');
+    const status = () => page().querySelector('[role=status]')!;
+    const region = status();
+
+    page().querySelector('button')!.click();
+    harness.detectChanges();
+    expect(status().textContent).toContain('Starting…');
+    expect(status().textContent).not.toContain('New run started');
+
+    workers[0].respond({ type: 'status', runId: 2, status: 'running' });
+    harness.detectChanges();
+    expect(status().textContent).toContain('New run started');
+    expect(status()).toBe(region);
+  });
+
+  it('shows a start error on the settings page instead of a confirmation', async () => {
+    await harness.navigateByUrl('/settings');
+    page().querySelector('button')!.click();
+    workers[0].respond({ type: 'error', runId: null, message: 'no wasm' });
+    harness.detectChanges();
+    expect(page().querySelector('[role=alert]')!.textContent).toContain('no wasm');
+    expect(page().textContent).not.toContain('New run started');
+  });
+
   it('does not apply an invalid form', async () => {
     await harness.navigateByUrl('/settings');
     const before = workers[0].requests.length;
