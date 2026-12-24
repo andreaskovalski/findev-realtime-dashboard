@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MarketDataService } from '../market/market-data.service';
@@ -26,7 +27,7 @@ export class SettingsPage {
   protected readonly applied = signal(false);
 
   constructor() {
-    this.form.valueChanges.subscribe(() => this.applied.set(false));
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.applied.set(false));
   }
 
   protected apply(): void {
