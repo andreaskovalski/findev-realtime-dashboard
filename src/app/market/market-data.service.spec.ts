@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { MarketDataService, REFRESH_INTERVAL_MS, WORKER_FACTORY } from './market-data.service';
+import {
+  LOAD_TIMEOUT_MS,
+  MarketDataService,
+  REFRESH_INTERVAL_MS,
+  WORKER_FACTORY,
+} from './market-data.service';
 import { DEFAULT_SETTINGS } from './settings';
 import { FakeWorker, SAMPLE_AGGREGATE } from './testing';
 
@@ -122,6 +127,19 @@ describe('MarketDataService', () => {
     expect(workers[0].terminated).toBe(true);
     expect(service.status()).toBe('starting');
     expect(service.errorMessage()).toBeNull();
+  });
+
+  it('reports a worker that never becomes ready, and recovers on apply', () => {
+    vi.advanceTimersByTime(LOAD_TIMEOUT_MS);
+    expect(service.status()).toBe('error');
+    expect(service.errorMessage()).toContain('too long');
+    expect(workers[0].terminated).toBe(true);
+
+    service.apply(NEW_SETTINGS);
+    workers[1].respond({ type: 'ready' });
+    workers[1].respond({ type: 'status', runId: 2, status: 'running' });
+    vi.advanceTimersByTime(LOAD_TIMEOUT_MS);
+    expect(service.status()).toBe('running');
   });
 
   it('reports a worker script that could not be loaded', () => {

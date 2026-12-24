@@ -13,6 +13,9 @@ export interface InstrumentRow extends InstrumentMetrics {
 /** The screen is refreshed at most this often, however fast batches arrive. */
 export const REFRESH_INTERVAL_MS = 100;
 
+/** A worker that is not ready by then is reported as failed. */
+export const LOAD_TIMEOUT_MS = 15_000;
+
 /** Lets tests replace the real worker. */
 export const WORKER_FACTORY = new InjectionToken<() => Worker>('WORKER_FACTORY', {
   providedIn: 'root',
@@ -45,6 +48,7 @@ export class MarketDataService {
 
   private worker!: Worker;
   private workerReady = false;
+  private loadTimer: ReturnType<typeof setTimeout> | undefined;
   private runId = 0;
   /** Always up to date. Copied to displayedTotals when the screen is refreshed. */
   private totals: InstrumentTotals[] = [];
@@ -55,6 +59,7 @@ export class MarketDataService {
     this.apply(DEFAULT_SETTINGS);
     inject(DestroyRef).onDestroy(() => {
       this.worker.terminate();
+      clearTimeout(this.loadTimer);
       this.cancelRefresh();
     });
   }
@@ -90,6 +95,11 @@ export class MarketDataService {
     this.worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => this.handleMessage(data);
     this.worker.onerror = (event) =>
       this.fail(`The market data worker failed: ${event.message || 'it could not be loaded'}`);
+    this.loadTimer = setTimeout(() => {
+      // Without this, a late 'ready' would start a run behind the error message.
+      this.worker.terminate();
+      this.fail('The market data generator took too long to load');
+    }, LOAD_TIMEOUT_MS);
     // Resolved against <base href>, so it also works when hosted in a subfolder.
     this.send({ type: 'init', wasmUrl: new URL('market.wasm', document.baseURI).href });
   }
@@ -97,6 +107,7 @@ export class MarketDataService {
   private handleMessage(message: WorkerResponse): void {
     if (message.type === 'ready') {
       this.workerReady = true;
+      clearTimeout(this.loadTimer);
       this.sendApply();
       return;
     }
@@ -127,6 +138,7 @@ export class MarketDataService {
   }
 
   private fail(message: string): void {
+    clearTimeout(this.loadTimer);
     this._status.set('error');
     this._errorMessage.set(message);
   }
