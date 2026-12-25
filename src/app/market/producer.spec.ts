@@ -57,6 +57,15 @@ describe('Producer', () => {
     expect(generator.init).toHaveBeenCalledTimes(1);
   });
 
+  it('reports running when a run starts and again when it resumes', () => {
+    const running = { type: 'status', runId: 1, status: 'running' };
+    producer.apply(1, 99, SETTINGS);
+    expect(sent).toEqual([running]);
+    producer.pause(1);
+    producer.resume(1);
+    expect(sent.at(-1)).toEqual(running);
+  });
+
   it('does not start a second timer when resumed twice', () => {
     producer.apply(1, 99, SETTINGS);
     producer.pause(1);

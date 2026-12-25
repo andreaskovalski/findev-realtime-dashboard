@@ -76,6 +76,37 @@ describe('pages', () => {
     expect(page().querySelector('[role=alert]')).toBeNull();
   });
 
+  it('pauses and resumes the run with the same button', () => {
+    const button = page().querySelector<HTMLButtonElement>('.toolbar button')!;
+    expect(button.textContent).toContain('Pause');
+    button.click();
+    expect(workers[0].requests.at(-1)).toEqual({ type: 'pause', runId: 1 });
+
+    workers[0].respond({ type: 'status', runId: 1, status: 'paused' });
+    harness.detectChanges();
+    expect(button.textContent).toContain('Resume');
+    button.click();
+    expect(workers[0].requests.at(-1)).toEqual({ type: 'resume', runId: 1 });
+
+    workers[0].respond({ type: 'status', runId: 1, status: 'running' });
+    harness.detectChanges();
+    expect(button.textContent).toContain('Pause');
+  });
+
+  it('disables the pause button after an error and while a run is starting', () => {
+    const button = page().querySelector<HTMLButtonElement>('.toolbar button')!;
+    expect(button.disabled).toBe(false);
+
+    workers[0].respond({ type: 'error', runId: 1, message: 'broken' });
+    harness.detectChanges();
+    expect(button.disabled).toBe(true);
+
+    page().querySelector<HTMLButtonElement>('.error button')!.click();
+    harness.detectChanges();
+    expect(page().querySelector('.status')!.textContent).toContain('Starting');
+    expect(button.disabled).toBe(true);
+  });
+
   it('colours the imbalance only when it is not shown as 0.00', async () => {
     const imbalanceCell = () => page().querySelector('tbody tr td:last-child')!;
     await sendBatch({ bidQuantity: 501, askQuantity: 500 });
@@ -127,6 +158,30 @@ describe('pages', () => {
     harness.detectChanges();
     expect(status().textContent).toContain('New run started');
     expect(status()).toBe(region);
+  });
+
+  it('removes the confirmation when the form is edited again', async () => {
+    await harness.navigateByUrl('/settings');
+    page().querySelector('button')!.click();
+    workers[0].respond({ type: 'status', runId: 2, status: 'running' });
+    harness.detectChanges();
+    expect(page().textContent).toContain('New run started');
+
+    type('instrumentCount', '7');
+    expect(page().textContent).not.toContain('New run started');
+  });
+
+  it('opens the form with the settings of the current run', async () => {
+    await harness.navigateByUrl('/settings');
+    type('instrumentCount', '7');
+    type('updatesPerBatch', '20');
+    type('batchIntervalMs', '250');
+    page().querySelector('button')!.click();
+
+    await harness.navigateByUrl('/');
+    await harness.navigateByUrl('/settings');
+    const values = [...page().querySelectorAll('input')].map((input) => input.value);
+    expect(values).toEqual(['7', '20', '250']);
   });
 
   it('shows a start error on the settings page instead of a confirmation', async () => {
