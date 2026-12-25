@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createGenerator, Generator, UpdateLayout } from '../../src/app/market/generator';
+import {
+  createGenerator,
+  Generator,
+  readLayout,
+  UpdateLayout,
+} from '../../src/app/market/generator';
+import { TEST_LAYOUT } from '../../src/app/market/testing';
 
 const wasmBytes = readFileSync(new URL('../../public/market.wasm', import.meta.url));
 const SEED = 12345;
@@ -126,6 +132,25 @@ describe('Wasm market generator', () => {
   it('refuses to load a module that does not describe its layout', async () => {
     const emptyModule = Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00);
     await expect(createGenerator(emptyModule)).rejects.toThrow('does not export INSTRUMENT');
+  });
+
+  it.each([
+    ['two fields share a position', { QUANTITY: 1 }],
+    ['a field lies outside the update', { ASK_QUANTITY: 7 }],
+    ['a position is negative', { INSTRUMENT: -1 }],
+    ['the stride is zero', { STRIDE: 0 }],
+  ])('refuses a layout in which %s', (_, change) => {
+    const toExports = (layout: UpdateLayout) =>
+      Object.fromEntries(
+        Object.entries(layout).map(([name, value]) => [
+          name,
+          new WebAssembly.Global({ value: 'i32' }, value),
+        ]),
+      );
+    expect(readLayout(toExports(TEST_LAYOUT))).toEqual(TEST_LAYOUT);
+    expect(() => readLayout(toExports({ ...TEST_LAYOUT, ...change }))).toThrow(
+      'invalid update layout',
+    );
   });
 
   it('gives every field its own position within an update', () => {

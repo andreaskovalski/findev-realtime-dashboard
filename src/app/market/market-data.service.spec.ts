@@ -13,6 +13,7 @@ const NEW_SETTINGS = { instrumentCount: 2, updatesPerBatch: 10, batchIntervalMs:
 describe('MarketDataService', () => {
   let workers: FakeWorker[];
   let service: MarketDataService;
+  let creationError: Error | null;
 
   const lastRequest = () => workers.at(-1)!.requests.at(-1);
   const sendBatch = (runId: number) =>
@@ -22,11 +23,13 @@ describe('MarketDataService', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     workers = [];
+    creationError = null;
     TestBed.configureTestingModule({
       providers: [
         {
           provide: WORKER_FACTORY,
           useValue: () => {
+            if (creationError) throw creationError;
             workers.push(new FakeWorker());
             return workers.at(-1);
           },
@@ -173,6 +176,41 @@ describe('MarketDataService', () => {
     workers[1].respond({ type: 'status', runId: 2, status: 'running' });
     vi.advanceTimersByTime(LOAD_TIMEOUT_MS);
     expect(service.status()).toBe('running');
+  });
+
+  it('reports a worker that cannot be created, and recovers on apply', () => {
+    workers[0].respond({ type: 'error', runId: null, message: 'no wasm' });
+    creationError = new Error('blocked by policy');
+    service.apply(NEW_SETTINGS);
+    expect(service.status()).toBe('error');
+    expect(service.errorMessage()).toContain('blocked by policy');
+    expect(() => service.pause()).not.toThrow();
+
+    creationError = null;
+    service.apply(NEW_SETTINGS);
+    expect(workers).toHaveLength(2);
+    workers[1].respond({ type: 'ready' });
+    workers[1].respond({ type: 'status', runId: 3, status: 'running' });
+    expect(service.status()).toBe('running');
+    expect(service.errorMessage()).toBeNull();
+  });
+
+  it('starts the app with an error when the first worker cannot be created', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: WORKER_FACTORY,
+          useValue: () => {
+            throw new Error('blocked by policy');
+          },
+        },
+      ],
+    });
+    service = TestBed.inject(MarketDataService);
+    expect(service.status()).toBe('error');
+    expect(service.errorMessage()).toContain('blocked by policy');
+    expect(() => TestBed.resetTestingModule()).not.toThrow();
   });
 
   it('reports a worker script that could not be loaded', () => {

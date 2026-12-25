@@ -19,7 +19,12 @@ export class Producer {
     this.stopTimer();
     this.runId = runId;
     this.settings = settings;
-    this.generator.init(seed, settings.instrumentCount);
+    try {
+      this.generator.init(seed, settings.instrumentCount);
+    } catch (error) {
+      this.fail(error);
+      return;
+    }
     this.startTimer(settings);
   }
 
@@ -51,8 +56,12 @@ export class Producer {
       const aggregates = aggregateBatch(batch, this.generator.layout);
       this.send({ type: 'batch', runId: this.runId, aggregates });
     } catch (error) {
-      this.stopTimer();
-      this.send({ type: 'error', runId: this.runId, message: `Data generation failed: ${error}` });
+      this.fail(error);
     }
+  }
+
+  private fail(error: unknown): void {
+    this.stopTimer();
+    this.send({ type: 'error', runId: this.runId, message: `Data generation failed: ${error}` });
   }
 }

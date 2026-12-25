@@ -46,7 +46,8 @@ export class MarketDataService {
     this.displayedTotals().reduce((sum, totals) => sum + totals.tradeCount, 0),
   );
 
-  private worker!: Worker;
+  /** null before the first run and after an error. The next Apply creates a new one. */
+  private worker: Worker | null = null;
   private workerReady = false;
   private loadTimer: ReturnType<typeof setTimeout> | undefined;
   private runId = 0;
@@ -55,10 +56,9 @@ export class MarketDataService {
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
-    this.startWorker();
     this.apply(DEFAULT_SETTINGS);
     inject(DestroyRef).onDestroy(() => {
-      this.worker.terminate();
+      this.worker?.terminate();
       clearTimeout(this.loadTimer);
       this.cancelRefresh();
     });
@@ -66,10 +66,6 @@ export class MarketDataService {
 
   /** Starts a new run with these settings and clears everything from the previous one. */
   apply(settings: ProducerSettings): void {
-    if (this._status() === 'error') {
-      // fail() has stopped the old worker.
-      this.startWorker();
-    }
     this.runId++;
     this.totals = createTotals(settings.instrumentCount);
     this._settings.set(settings);
@@ -77,7 +73,8 @@ export class MarketDataService {
     this._errorMessage.set(null);
     this.refresh();
     // If the worker is still loading, the run starts when it reports 'ready'.
-    if (this.workerReady) this.sendApply();
+    if (!this.worker) this.startWorker();
+    else if (this.workerReady) this.sendApply();
   }
 
   pause(): void {
@@ -90,7 +87,13 @@ export class MarketDataService {
 
   private startWorker(): void {
     this.workerReady = false;
-    this.worker = this.createWorker();
+    try {
+      this.worker = this.createWorker();
+    } catch (error) {
+      // For example, when a security policy forbids workers.
+      this.fail(`The market data worker could not be created: ${error}`);
+      return;
+    }
     this.worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => this.handleMessage(data);
     this.worker.onerror = (event) =>
       this.fail(`The market data worker failed: ${event.message || 'it could not be loaded'}`);
@@ -132,12 +135,13 @@ export class MarketDataService {
   }
 
   private send(message: WorkerRequest): void {
-    this.worker.postMessage(message);
+    this.worker?.postMessage(message);
   }
 
   /** Every error ends here. The worker is stopped, so nothing can arrive after the error. */
   private fail(message: string): void {
-    this.worker.terminate();
+    this.worker?.terminate();
+    this.worker = null;
     clearTimeout(this.loadTimer);
     this._status.set('error');
     this._errorMessage.set(message);

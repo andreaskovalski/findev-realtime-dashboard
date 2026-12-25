@@ -43,6 +43,18 @@ describe('worker request handling', () => {
     expect(sent).toEqual([expect.objectContaining({ type: 'error', runId: null })]);
   });
 
+  it('reports an error when the generator rejects the settings', async () => {
+    await init();
+    await handle({
+      type: 'apply',
+      runId: 1,
+      seed: 7,
+      settings: { ...SETTINGS, instrumentCount: 51 },
+    });
+    vi.advanceTimersByTime(1000);
+    expect(sent).toEqual([{ type: 'ready' }, expect.objectContaining({ type: 'error', runId: 1 })]);
+  });
+
   it('pauses and resumes the run', async () => {
     await init();
     await apply();

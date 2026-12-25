@@ -42,7 +42,8 @@ export async function createGenerator(wasmBytes: BufferSource): Promise<Generato
   };
 }
 
-function readLayout(wasmExports: WebAssembly.Exports): UpdateLayout {
+/** Reads and checks the layout, so that a wrong module fails on load and not while it runs. */
+export function readLayout(wasmExports: WebAssembly.Exports): UpdateLayout {
   const layout = {} as UpdateLayout;
   for (const key of LAYOUT_KEYS) {
     const value = wasmExports[key];
@@ -50,6 +51,13 @@ function readLayout(wasmExports: WebAssembly.Exports): UpdateLayout {
       throw new Error(`The Wasm module does not export ${key}`);
     }
     layout[key] = value.value;
+  }
+
+  const { STRIDE, ...positions } = layout;
+  const offsets = Object.values(positions);
+  const inRange = offsets.every((offset) => offset >= 0 && offset < STRIDE);
+  if (!inRange || new Set(offsets).size !== offsets.length) {
+    throw new Error(`The Wasm module exports an invalid update layout: ${JSON.stringify(layout)}`);
   }
   return layout;
 }
