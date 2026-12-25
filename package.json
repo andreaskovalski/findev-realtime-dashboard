@@ -5,6 +5,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "format:check": "prettier --check .",
     "test": "npm run test:wasm && npm run test:app",
     "build:wasm": "asc wasm/assembly/index.ts --outFile public/market.wasm --runtime stub --optimize --use abort=",
     "prestart": "npm run build:wasm",
@@ -13,6 +14,9 @@
     "test:app": "ng test --watch=false"
   },
   "private": true,
+  "engines": {
+    "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
+  },
   "packageManager": "npm@11.11.0",
   "dependencies": {
     "@angular/common": "^21.2.0",

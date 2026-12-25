@@ -6,7 +6,7 @@ Live demo: https://andreaskovalski.github.io/findev-realtime-dashboard/
 
 ## Run it
 
-Requires Node.js 24 (20.19+ and 22.12+ should also work).
+Requires Node.js 24. The versions Angular 21 supports, 20.19+ (20.x) and 22.12+ (22.x), should also work.
 
 ```bash
 npm ci
@@ -46,7 +46,7 @@ Wasm generator -> Producer -> aggregateBatch  --->  MarketDataService -> Dashboa
 
 **Aggregation in the worker.** At the maximum settings the generator makes 20,000 updates per second. The worker sends at most 50 records per batch instead. Every trade is still counted, because volume and price × quantity are summed over the whole batch.
 
-**Screen refresh at most every 100 ms.** Batches are added to the totals as they arrive. Only the copy shown on screen is throttled.
+**Screen refresh at most once every 100 ms.** Batches are added to the totals as they arrive. Only the copy shown on screen is throttled.
 
 **A run id on every message about a run.** Apply increases the id. A batch from the previous run may already be on its way at that moment, and the service drops it because its id is old.
 
@@ -65,4 +65,4 @@ Wasm generator -> Producer -> aggregateBatch  --->  MarketDataService -> Dashboa
 
 ## Deployment
 
-Every push to `main` runs `.github/workflows/deploy.yml`: tests, production build, then GitHub Pages. A failing test stops the deployment. Pull requests run the same tests and build, without deploying.
+Every push to `main` runs `.github/workflows/deploy.yml`: format check, tests, production build, then GitHub Pages. A formatting error or a failing test stops the deployment. Pull requests run the same checks and build, without deploying.

@@ -25,12 +25,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run format:check
       - run: npm test
       # Project pages are served from /<repository>/, not from the domain root.
       - run: npm run build -- --base-href "/${{ github.event.repository.name }}/"
       # GitHub Pages has no SPA fallback. Its 404 page lets /settings open directly.
       - run: cp dist/app/browser/index.html dist/app/browser/404.html
       - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
         with:
           path: dist/app/browser
 
