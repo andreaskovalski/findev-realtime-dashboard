@@ -9,7 +9,11 @@
 
 @if (market.errorMessage(); as message) {
   <div class="error">
-    <p role="alert">{{ message }}. Retry, or change the settings and apply them again.</p>
+    <div role="alert">
+      <strong>Market data is not available</strong>
+      <p>{{ message }}</p>
+      <p>Retry, or change the settings and apply them again.</p>
+    </div>
     <button type="button" (click)="retry()">Retry</button>
   </div>
 }

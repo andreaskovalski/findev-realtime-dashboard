@@ -27,7 +27,13 @@
 
   <button type="submit" [disabled]="form.invalid">Apply</button>
   @if (market.errorMessage(); as message) {
-    <p role="alert">{{ message }}</p>
+    <div class="error">
+      <div role="alert">
+        <strong>Market data is not available</strong>
+        <p>{{ message }}</p>
+        <p>Check the settings and apply them again.</p>
+      </div>
+    </div>
   }
   <!-- Always in the DOM, so that screen readers announce its changes. -->
   <p class="applied" role="status">

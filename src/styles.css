@@ -50,6 +50,30 @@ button:disabled {
   outline-offset: 2px;
 }
 
-[role='alert'] {
+/* Error panel, used on both pages. */
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin: 16px 0;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--negative) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--negative) 35%, var(--surface));
+  border-left: 4px solid var(--negative);
+  border-radius: 8px;
+}
+
+.error [role='alert'] {
+  flex: 1 1 280px;
+  overflow-wrap: anywhere;
+}
+
+.error strong {
   color: var(--negative);
+}
+
+.error p {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
 }
