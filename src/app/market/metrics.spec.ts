@@ -60,6 +60,33 @@ describe('metrics', () => {
     expect(aggregateBatch(batch, layout)).toEqual(aggregate(SECOND_TRADE));
   });
 
+  it('returns one record per instrument, with the last quote and summed trades', () => {
+    expect(aggregate(OTHER_INSTRUMENT, FIRST_TRADE, SECOND_TRADE)).toEqual([
+      {
+        instrument: 1,
+        lastPriceCents: 5000,
+        bidCents: 5000,
+        askCents: 5001,
+        bidQuantity: 0,
+        askQuantity: 300,
+        tradeCount: 1,
+        volume: 7,
+        notionalCents: 35000,
+      },
+      {
+        instrument: 0,
+        lastPriceCents: 10200,
+        bidCents: 10196,
+        askCents: 10200,
+        bidQuantity: 600,
+        askQuantity: 400,
+        tradeCount: 2,
+        volume: 40,
+        notionalCents: 406000,
+      },
+    ]);
+  });
+
   it('keeps instruments apart when they are mixed in one batch', () => {
     const totals = addBatch(
       createTotals(3),

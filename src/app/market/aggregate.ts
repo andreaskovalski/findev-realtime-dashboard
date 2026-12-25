@@ -24,20 +24,37 @@ export function aggregateBatch(batch: Int32Array, layout: UpdateLayout): Instrum
     const instrument = batch[i + layout.INSTRUMENT];
     const priceCents = batch[i + layout.PRICE];
     const quantity = batch[i + layout.QUANTITY];
-    const previous = byInstrument.get(instrument);
 
-    byInstrument.set(instrument, {
-      instrument,
-      lastPriceCents: priceCents,
-      bidCents: batch[i + layout.BID],
-      askCents: batch[i + layout.ASK],
-      bidQuantity: batch[i + layout.BID_QUANTITY],
-      askQuantity: batch[i + layout.ASK_QUANTITY],
-      tradeCount: (previous?.tradeCount ?? 0) + 1,
-      volume: (previous?.volume ?? 0) + quantity,
-      notionalCents: (previous?.notionalCents ?? 0) + priceCents * quantity,
-    });
+    // One record per instrument, updated in place, so a trade allocates nothing.
+    let record = byInstrument.get(instrument);
+    if (!record) {
+      record = emptyAggregate(instrument);
+      byInstrument.set(instrument, record);
+    }
+
+    record.lastPriceCents = priceCents;
+    record.bidCents = batch[i + layout.BID];
+    record.askCents = batch[i + layout.ASK];
+    record.bidQuantity = batch[i + layout.BID_QUANTITY];
+    record.askQuantity = batch[i + layout.ASK_QUANTITY];
+    record.tradeCount += 1;
+    record.volume += quantity;
+    record.notionalCents += priceCents * quantity;
   }
 
   return [...byInstrument.values()];
+}
+
+function emptyAggregate(instrument: number): InstrumentAggregate {
+  return {
+    instrument,
+    lastPriceCents: 0,
+    bidCents: 0,
+    askCents: 0,
+    bidQuantity: 0,
+    askQuantity: 0,
+    tradeCount: 0,
+    volume: 0,
+    notionalCents: 0,
+  };
 }
