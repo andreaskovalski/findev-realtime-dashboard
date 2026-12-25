@@ -106,6 +106,20 @@ describe('MarketDataService', () => {
       expect(service.rows()[0].volume).toBe(20);
     });
 
+    it('shows the final totals together with the paused status', () => {
+      sendBatch(1);
+      workers[0].respond({ type: 'status', runId: 1, status: 'paused' });
+      expect(service.rows()[0].volume).toBe(10);
+    });
+
+    it('ignores a late error from a worker that was already replaced', () => {
+      workers[0].onerror?.({ message: 'crashed' } as ErrorEvent);
+      service.apply(NEW_SETTINGS);
+      workers[0].onerror?.({ message: 'crashed again' } as ErrorEvent);
+      expect(service.status()).toBe('starting');
+      expect(workers[1].terminated).toBe(false);
+    });
+
     it('stops the worker on an error in the middle of a run and keeps the last totals', () => {
       sendBatch(1);
       workers[0].onerror?.({ message: 'crashed' } as ErrorEvent);

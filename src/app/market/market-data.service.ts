@@ -118,6 +118,8 @@ export class MarketDataService {
     switch (message.type) {
       case 'status':
         this._status.set(message.status);
+        // Show the final values at once, so nothing changes on screen after 'Paused'.
+        if (message.status === 'paused') this.refresh();
         break;
       case 'batch':
         this.totals = addBatch(this.totals, message.aggregates);
@@ -140,8 +142,13 @@ export class MarketDataService {
 
   /** Every error ends here. The worker is stopped, so nothing can arrive after the error. */
   private fail(message: string): void {
-    this.worker?.terminate();
-    this.worker = null;
+    if (this.worker) {
+      // A late event from this worker must not stop the next one.
+      this.worker.onmessage = null;
+      this.worker.onerror = null;
+      this.worker.terminate();
+      this.worker = null;
+    }
     clearTimeout(this.loadTimer);
     this._status.set('error');
     this._errorMessage.set(message);
